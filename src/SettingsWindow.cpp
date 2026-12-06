@@ -348,7 +348,9 @@ INT_PTR CALLBACK SettingsWindow::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam,
     case WM_MEASUREITEM: {
         auto* pMIS = reinterpret_cast<LPMEASUREITEMSTRUCT>(lParam);
         if (pMIS->CtlType == ODT_COMBOBOX) {
-            pMIS->itemHeight = 22;
+            RECT rcDlu = { 0, 0, 0, 12 };
+            MapDialogRect(hwnd, &rcDlu);
+            pMIS->itemHeight = static_cast<UINT>(rcDlu.bottom > 0 ? rcDlu.bottom : 22);
             return TRUE;
         }
         break;
@@ -489,6 +491,24 @@ void SettingsWindow::OnInitDialog(HWND hwnd) {
 
     HWND hCombo = GetDlgItem(hwnd, IDC_COMBO_ACTION);
     SetWindowSubclass(hCombo, ComboBoxSubclassProc, 5, 0);
+
+    // Match ComboBox selection box and dropdown list item heights to the input fields
+    RECT rcEdit = {};
+    GetWindowRect(hEditArgs, &rcEdit);
+    const int editH = rcEdit.bottom - rcEdit.top;
+    if (editH > 0) {
+        SendMessageW(hCombo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), editH);
+        RECT rcCombo = {};
+        GetWindowRect(hCombo, &rcCombo);
+        const int comboH = rcCombo.bottom - rcCombo.top;
+        if (comboH != editH) {
+            const int adjusted = editH - (comboH - editH);
+            if (adjusted > 0) {
+                SendMessageW(hCombo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), adjusted);
+            }
+        }
+        SendMessageW(hCombo, CB_SETITEMHEIGHT, 0, editH);
+    }
 
     SetWindowSubclass(GetDlgItem(hwnd, IDC_CHECK_STARTUP), CheckboxSubclassProc, 6, 0);
     SetWindowSubclass(GetDlgItem(hwnd, IDC_CHECK_ADMIN), CheckboxSubclassProc, 7, 0);
